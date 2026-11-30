@@ -1,0 +1,16 @@
+target/
+.aws-sam/
+samconfig.toml
+
+.idea/
+*.iml
+.vscode/
+
+.DS_Store
+Thumbs.db
+
+.env
+*.pem
+
+PLANNING.md
+Explanation.md

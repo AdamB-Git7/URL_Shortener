@@ -1,0 +1,87 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Serverless URL shortener in Java on AWS Lambda, API Gateway and DynamoDB
+
+Globals:
+  Function:
+    Runtime: java21
+    Architectures:
+      - x86_64
+    MemorySize: 512
+    Timeout: 10
+    CodeUri: target/url-shortener.jar
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref UrlsTable
+
+Resources:
+  UrlsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: code
+          AttributeType: S
+      KeySchema:
+        - AttributeName: code
+          KeyType: HASH
+
+  ShortenFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.adam.shortener.handler.ShortenHandler::handleRequest
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:PutItem
+              Resource: !GetAtt UrlsTable.Arn
+      Events:
+        Shorten:
+          Type: HttpApi
+          Properties:
+            Path: /shorten
+            Method: POST
+
+  RedirectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.adam.shortener.handler.RedirectHandler::handleRequest
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:UpdateItem
+              Resource: !GetAtt UrlsTable.Arn
+      Events:
+        Redirect:
+          Type: HttpApi
+          Properties:
+            Path: /{code}
+            Method: GET
+
+  StatsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.adam.shortener.handler.StatsHandler::handleRequest
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - dynamodb:GetItem
+              Resource: !GetAtt UrlsTable.Arn
+      Events:
+        Stats:
+          Type: HttpApi
+          Properties:
+            Path: /stats/{code}
+            Method: GET
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the API
+    Value: !Sub https://${ServerlessHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  TableName:
+    Description: Name of the DynamoDB table
+    Value: !Ref UrlsTable
