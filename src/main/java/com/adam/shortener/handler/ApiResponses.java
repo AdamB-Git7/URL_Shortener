@@ -23,6 +23,15 @@ final class ApiResponses {
         return response(201, headers, Json.write(body));
     }
 
+    static APIGatewayV2HTTPResponse html(String body, String contentSecurityPolicy) {
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Content-Type", "text/html; charset=utf-8");
+        headers.put("Content-Security-Policy", contentSecurityPolicy);
+        headers.put("X-Content-Type-Options", "nosniff");
+        headers.put("Referrer-Policy", "no-referrer");
+        return response(200, headers, body);
+    }
+
     static APIGatewayV2HTTPResponse redirect(String location) {
         return response(302, Map.of("Location", location, "Cache-Control", "no-store"), "");
     }

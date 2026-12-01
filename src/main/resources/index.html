@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>URL Shortener</title>
+<style>
+:root {
+  --bg: #f4f6f9;
+  --card: #ffffff;
+  --text: #1b2230;
+  --muted: #5d6677;
+  --border: #d8dde6;
+  --accent: #2f6fed;
+  --accent-text: #ffffff;
+  --error: #c62828;
+  --result-bg: #eef3ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115;
+    --card: #181b22;
+    --text: #e6e9ef;
+    --muted: #9aa3b2;
+    --border: #2b303b;
+    --accent: #6b97ff;
+    --accent-text: #0b0d12;
+    --error: #ff7070;
+    --result-bg: #1c2334;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main {
+  width: 100%;
+  max-width: 560px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 28px;
+}
+h1 { margin: 0 0 4px; font-size: 1.5rem; }
+.subtitle { margin: 0 0 20px; color: var(--muted); }
+form { display: flex; gap: 8px; }
+input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--border); padding: 6px 12px; }
+button:disabled { opacity: 0.6; cursor: default; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#error { color: var(--error); min-height: 1.5em; margin: 10px 0 0; }
+#result { margin-top: 12px; padding: 16px; border-radius: 10px; background: var(--result-bg); }
+#result[hidden] { display: none; }
+.row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+#short-link { font-weight: 600; font-size: 1.1rem; color: var(--accent); word-break: break-all; }
+.meta { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; word-break: break-all; }
+.stats { margin-top: 12px; }
+@media (max-width: 480px) {
+  main { padding: 20px; }
+  form { flex-direction: column; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>URL Shortener</h1>
+  <p class="subtitle">Paste a long link and get a short one. Every click is counted.</p>
+  <form id="shorten-form" novalidate>
+    <label for="url" class="visually-hidden">Long URL</label>
+    <input id="url" name="url" type="url" placeholder="https://example.com/a/very/long/link" autocomplete="off" spellcheck="false">
+    <button id="submit" type="submit">Shorten</button>
+  </form>
+  <p id="error" role="alert"></p>
+  <section id="result" hidden aria-live="polite">
+    <div class="row">
+      <a id="short-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+      <button id="copy" type="button" class="secondary">Copy</button>
+    </div>
+    <p class="meta">Goes to <span id="original"></span></p>
+    <div class="row stats">
+      <span id="clicks" class="meta">Clicks: 0</span>
+      <button id="refresh" type="button" class="secondary">Refresh clicks</button>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+  const form = document.getElementById("shorten-form");
+  const input = document.getElementById("url");
+  const submit = document.getElementById("submit");
+  const error = document.getElementById("error");
+  const result = document.getElementById("result");
+  const link = document.getElementById("short-link");
+  const original = document.getElementById("original");
+  const clicks = document.getElementById("clicks");
+  const copy = document.getElementById("copy");
+  const refresh = document.getElementById("refresh");
+  let currentCode = null;
+
+  const showError = (message) => { error.textContent = message; };
+
+  const readJson = async (response) => {
+    try {
+      return await response.json();
+    } catch {
+      return {};
+    }
+  };
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    showError("");
+    const url = input.value.trim();
+    if (!url) {
+      showError("Paste a URL first.");
+      return;
+    }
+    submit.disabled = true;
+    try {
+      const response = await fetch("/shorten", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url })
+      });
+      const data = await readJson(response);
+      if (!response.ok) {
+        showError(data.error || "Something went wrong (HTTP " + response.status + ").");
+        return;
+      }
+      currentCode = data.code;
+      link.textContent = data.shortUrl;
+      link.href = data.shortUrl;
+      original.textContent = data.originalUrl;
+      clicks.textContent = "Clicks: 0";
+      result.hidden = false;
+    } catch {
+      showError("Could not reach the server.");
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(link.href);
+      copy.textContent = "Copied!";
+      setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+    } catch {
+      showError("Copy failed. Select the link and copy it manually.");
+    }
+  });
+
+  refresh.addEventListener("click", async () => {
+    if (!currentCode) {
+      return;
+    }
+    refresh.disabled = true;
+    try {
+      const response = await fetch("/stats/" + encodeURIComponent(currentCode));
+      const data = await readJson(response);
+      if (!response.ok) {
+        showError(data.error || "Could not load clicks (HTTP " + response.status + ").");
+        return;
+      }
+      clicks.textContent = "Clicks: " + data.clicks;
+    } catch {
+      showError("Could not reach the server.");
+    } finally {
+      refresh.disabled = false;
+    }
+  });
+})();
+</script>
+</body>
+</html>

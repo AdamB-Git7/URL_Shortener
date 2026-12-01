@@ -57,13 +57,23 @@ class LocalServerTest {
     }
 
     @Test
+    void homePageIsServedAtRoot() throws Exception {
+        HttpResponse<String> page = send("GET", "/", null);
+
+        assertEquals(200, page.statusCode());
+        assertTrue(page.headers().firstValue("Content-Type").orElseThrow().startsWith("text/html"));
+        assertTrue(page.headers().firstValue("Content-Security-Policy").isPresent());
+        assertTrue(page.body().contains("<title>URL Shortener</title>"));
+    }
+
+    @Test
     void badRequestsGetTheRightStatus() throws Exception {
         assertEquals(400, send("POST", "/shorten", "{\"url\":\"ftp://example.com\"}").statusCode());
         assertEquals(400, send("POST", "/shorten", null).statusCode());
         assertEquals(405, send("GET", "/shorten", null).statusCode());
         assertEquals(405, send("DELETE", "/shorten", null).statusCode());
         assertEquals(405, send("POST", "/abc1234", "{}").statusCode());
-        assertEquals(404, send("GET", "/", null).statusCode());
+        assertEquals(405, send("POST", "/", "{}").statusCode());
         assertEquals(404, send("GET", "/nope123", null).statusCode());
         assertEquals(404, send("GET", "/a/b", null).statusCode());
         assertEquals(404, send("GET", "/stats/", null).statusCode());

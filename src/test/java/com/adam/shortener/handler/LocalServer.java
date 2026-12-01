@@ -29,6 +29,7 @@ public final class LocalServer implements AutoCloseable {
     private final ShortenHandler shorten;
     private final RedirectHandler redirect;
     private final StatsHandler stats;
+    private final HomeHandler home;
 
     private LocalServer(int port) throws IOException {
         this.dynamoDb = LocalDynamoDb.start();
@@ -37,6 +38,7 @@ public final class LocalServer implements AutoCloseable {
         this.shorten = new ShortenHandler(service);
         this.redirect = new RedirectHandler(service);
         this.stats = new StatsHandler(service);
+        this.home = new HomeHandler();
         this.executor = Executors.newVirtualThreadPerTaskExecutor();
         this.server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), port), 0);
         server.createContext("/", this::handle);
@@ -58,6 +60,8 @@ public final class LocalServer implements AutoCloseable {
         String base = "http://localhost:" + localServer.port();
         System.out.println();
         System.out.println("URL shortener running at " + base + "  (Ctrl+C to stop, data resets on restart)");
+        System.out.println();
+        System.out.println("  Open " + base + " in your browser, or use curl:");
         System.out.println();
         System.out.println("  curl -i -X POST " + base + "/shorten -H \"Content-Type: application/json\" -d \"{\\\"url\\\":\\\"https://example.com\\\"}\"");
         System.out.println("  curl -i " + base + "/<code>");
@@ -91,6 +95,9 @@ public final class LocalServer implements AutoCloseable {
         }
         if (!method.equals("GET")) {
             return ApiResponses.error(405, "Method not allowed");
+        }
+        if (path.equals("/")) {
+            return home.handleRequest(event, null);
         }
         if (path.startsWith(STATS_PREFIX)) {
             event.setPathParameters(Map.of("code", path.substring(STATS_PREFIX.length())));
