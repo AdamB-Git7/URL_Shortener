@@ -27,6 +27,7 @@
         <maven.surefire.plugin.version>3.6.1</maven.surefire.plugin.version>
         <maven.dependency.plugin.version>3.11.0</maven.dependency.plugin.version>
         <maven.shade.plugin.version>3.6.2</maven.shade.plugin.version>
+        <exec.plugin.version>3.8.0</exec.plugin.version>
     </properties>
 
     <dependencyManagement>
@@ -161,10 +162,29 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>${maven.surefire.plugin.version}</version>
                 <configuration>
-                    <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                    <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off --enable-native-access=ALL-UNNAMED</argLine>
                     <systemPropertyVariables>
                         <sqlite4java.library.path>${native.libs.dir}</sqlite4java.library.path>
                     </systemPropertyVariables>
+                    <environmentVariables>
+                        <DDB_LOCAL_TELEMETRY>0</DDB_LOCAL_TELEMETRY>
+                    </environmentVariables>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>${exec.plugin.version}</version>
+                <configuration>
+                    <executable>java</executable>
+                    <classpathScope>test</classpathScope>
+                    <arguments>
+                        <argument>--enable-native-access=ALL-UNNAMED</argument>
+                        <argument>-Dsqlite4java.library.path=${native.libs.dir}</argument>
+                        <argument>-classpath</argument>
+                        <classpath/>
+                        <argument>com.adam.shortener.handler.LocalServer</argument>
+                    </arguments>
                     <environmentVariables>
                         <DDB_LOCAL_TELEMETRY>0</DDB_LOCAL_TELEMETRY>
                     </environmentVariables>
