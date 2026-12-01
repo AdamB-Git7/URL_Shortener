@@ -18,6 +18,8 @@
         <aws.lambda.events.version>3.16.1</aws.lambda.events.version>
         <junit.version>5.14.4</junit.version>
         <mockito.version>5.24.0</mockito.version>
+        <dynamodb.local.version>2.6.1</dynamodb.local.version>
+        <native.libs.dir>${project.build.directory}/native-libs</native.libs.dir>
 
         <maven.compiler.plugin.version>3.16.0</maven.compiler.plugin.version>
         <maven.surefire.plugin.version>3.6.1</maven.surefire.plugin.version>
@@ -95,6 +97,12 @@
             <version>${mockito.version}</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>com.amazonaws</groupId>
+            <artifactId>DynamoDBLocal</artifactId>
+            <version>${dynamodb.local.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -115,6 +123,18 @@
                             <goal>properties</goal>
                         </goals>
                     </execution>
+                    <execution>
+                        <id>copy-dynamodb-local-native-libs</id>
+                        <phase>test-compile</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeScope>test</includeScope>
+                            <includeTypes>so,dll,dylib</includeTypes>
+                            <outputDirectory>${native.libs.dir}</outputDirectory>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <plugin>
@@ -123,6 +143,12 @@
                 <version>${maven.surefire.plugin.version}</version>
                 <configuration>
                     <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                    <systemPropertyVariables>
+                        <sqlite4java.library.path>${native.libs.dir}</sqlite4java.library.path>
+                    </systemPropertyVariables>
+                    <environmentVariables>
+                        <DDB_LOCAL_TELEMETRY>0</DDB_LOCAL_TELEMETRY>
+                    </environmentVariables>
                 </configuration>
             </plugin>
             <plugin>
